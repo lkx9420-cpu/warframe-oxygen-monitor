@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>星际战甲 · 生存氧气实时监控</title>
+  <style>
+    :root {
+      --bg: #080d17;
+      --card: #101827;
+      --card-2: #152035;
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --cyan-glow: rgba(56, 189, 248, 0.25);
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+      --red-glow: rgba(248, 113, 113, 0.25);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+      background: radial-gradient(circle at 20% 0%, #111f38 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px 14px 36px;
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .title-group h1 {
+      font-size: 1.22rem;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .title-group .sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    select, button, input {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.84rem;
+      outline: none;
+    }
+    button {
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.08s;
+    }
+    button:hover { border-color: rgba(56, 189, 248, 0.55); background: #1a2944; }
+    button:active { transform: scale(0.98); }
+    button.primary {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.5);
+      color: #bae6fd;
+      font-weight: 600;
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(21, 32, 53, 0.92), rgba(16, 24, 39, 0.96));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+    }
+
+    /* Hero section */
+    .hero {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .ring-box {
+      position: relative;
+      width: 138px;
+      height: 138px;
+      flex-shrink: 0;
+    }
+    .ring-box svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+    .ring-bg {
+      fill: none;
+      stroke: rgba(148, 163, 184, 0.16);
+      stroke-width: 10;
+    }
+    .ring-fg {
+      fill: none;
+      stroke: var(--cyan);
+      stroke-width: 10;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.5s ease, stroke 0.3s ease;
+      filter: drop-shadow(0 0 8px var(--cyan-glow));
+    }
+    .ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .oxy-num {
+      font-size: 2.25rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -1px;
+      line-height: 1;
+    }
+    .oxy-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .hero-meta {
+      flex: 1;
+      min-width: 210px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .badge .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .badge.ok { background: rgba(52, 211, 153, 0.14); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.35); }
+    .badge.low { background: rgba(248, 113, 113, 0.16); color: var(--red); border: 1px solid rgba(248, 113, 113, 0.45); animation: pulse 1.3s infinite; }
+    .badge.warn { background: rgba(251, 191, 36, 0.14); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.4); }
+    .badge.off { background: rgba(148, 163, 184, 0.14); color: var(--muted); border: 1px solid rgba(148, 163, 184, 0.3); }
+
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.35); }
+      50% { box-shadow: 0 0 0 8px rgba(248, 113, 113, 0); }
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px 14px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .meta-grid strong { color: var(--text); font-weight: 600; }
+    .note-line {
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: var(--amber);
+      min-height: 1.1em;
+    }
+
+    /* KPI Row */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 580px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .hero { justify-content: center; text-align: center; }
+      .meta-grid { text-align: left; }
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .kpi .k { font-size: 0.76rem; color: var(--muted); }
+    .kpi .v { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 3px; }
+
+    /* Chart Card */
+    .chart-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .chart-head h2 { font-size: 0.98rem; font-weight: 700; }
+    .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      background: rgba(148, 163, 184, 0.1);
+      border: 1px solid transparent;
+      color: var(--muted);
+    }
+    .pill.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+      font-weight: 600;
+    }
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 250px;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #0b1220;
+      border: 1px solid rgba(148, 163, 184, 0.12);
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: pan-y;
+    }
+    .tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      color: var(--text);
+      white-space: nowrap;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      display: none;
+      z-index: 5;
+    }
+
+    /* Events */
+    .events-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 220px;
+      overflow-y: auto;
+      font-size: 0.82rem;
+    }
+    .events-list li {
+      display: flex;
+      gap: 10px;
+      align-items: baseline;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.55);
+      border-left: 3px solid var(--cyan);
+    }
+    .events-list li.ALERT { border-left-color: var(--red); background: rgba(248, 113, 113, 0.08); }
+    .events-list li.WARN { border-left-color: var(--amber); background: rgba(251, 191, 36, 0.08); }
+    .events-list li.RECOVERY { border-left-color: var(--green); background: rgba(52, 211, 153, 0.08); }
+    .ev-time { font-family: ui-monospace, Consolas, monospace; color: var(--muted); flex-shrink: 0; }
+
+    /* Footer / Settings */
+    details.cfg {
+      margin-top: 6px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    details.cfg summary { cursor: pointer; padding: 4px 0; }
+    .cfg-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+      align-items: center;
+    }
+    .cfg-row input { flex: 1; min-width: 180px; }
+    .foot-status {
+      margin-top: 10px;
+      font-size: 0.76rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="title-group">
+        <h1>星际战甲 · 生存氧气实时监控</h1>
+        <div class="sub" id="subTitle">正在连接实时数据源...</div>
+      </div>
+      <div class="controls">
+        <select id="refreshSel" title="自动刷新间隔">
+          <option value="15">每 15 秒</option>
+          <option value="30" selected>每 30 秒</option>
+          <option value="60">每 60 秒</option>
+          <option value="0">手动刷新</option>
+        </select>
+        <button id="btnRefresh" class="primary">立即刷新</button>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="hero">
+        <div class="ring-box">
+          <svg viewBox="0 0 120 120">
+            <circle class="ring-bg" cx="60" cy="60" r="50"></circle>
+            <circle class="ring-fg" id="ringFg" cx="60" cy="60" r="50" stroke-dasharray="314.16" stroke-dashoffset="314.16"></circle>
+          </svg>
+          <div class="ring-center">
+            <div class="oxy-num" id="oxyNum">--%</div>
+            <div class="oxy-label">维生装置</div>
+          </div>
+        </div>
+        <div class="hero-meta">
+          <div class="badge off" id="statusBadge"><span class="dot"></span><span id="statusText">等待数据</span></div>
+          <div class="meta-grid">
+            <div>更新时间：<strong id="metaUpdated">-</strong></div>
+            <div>数据新鲜度：<strong id="metaAgo">-</strong></div>
+            <div>监控窗口：<strong id="metaWin">-</strong></div>
+            <div>识别策略：<strong id="metaStrategy">-</strong></div>
+          </div>
+          <div class="note-line" id="metaNote"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="kpi-grid">
+      <div class="kpi"><div class="k">本次最低</div><div class="v" id="kpiMin">--%</div></div>
+      <div class="kpi"><div class="k">本次最高</div><div class="v" id="kpiMax">--%</div></div>
+      <div class="kpi"><div class="k">记录时长</div><div class="v" id="kpiDur">-</div></div>
+      <div class="kpi"><div class="k">低氧告警线</div><div class="v" id="kpiTh">45%</div></div>
+    </section>
+
+    <section class="card">
+      <div class="chart-head">
+        <h2>氧气变化曲线</h2>
+        <div class="pills" id="rangePills">
+          <button class="pill" data-sec="900">15 分钟</button>
+          <button class="pill" data-sec="3600">1 小时</button>
+          <button class="pill" data-sec="21600">6 小时</button>
+          <button class="pill active" data-sec="0">全部</button>
+        </div>
+      </div>
+      <div class="canvas-wrap" id="canvasWrap">
+        <canvas id="oxyChart"></canvas>
+        <div class="tooltip" id="chartTooltip"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="chart-head">
+        <h2>近期状态与告警事件</h2>
+        <span style="font-size:0.78rem;color:var(--muted)" id="evCount">0 条</span>
+      </div>
+      <ul class="events-list" id="eventsList">
+        <li><span class="ev-time">--:--:--</span><span>等待本地监控端同步数据...</span></li>
+      </ul>
+    </section>
+
+    <details class="cfg">
+      <summary>高级设置（可选：更换 Gist ID 或填写本地只读 Token 提升刷新配额）</summary>
+      <div class="cfg-row">
+        <input id="inpGist" type="text" placeholder="Gist ID（默认已内置）" />
+        <input id="inpToken" type="password" placeholder="可选 GitHub Token（仅保存在本机浏览器）" />
+        <button id="btnSaveCfg">保存设置</button>
+      </div>
+    </details>
+
+    <div class="foot-status">
+      <span id="fetchStatus">准备就绪</span>
+      <span id="countdownTxt"></span>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_GIST_ID = "159787cdfc81dced83a969647d5b2fd2";
+    const DEFAULT_OWNER = "lkx9420-cpu";
+    const RING_CIRC = 2 * Math.PI * 50;
+
+    const params = new URLSearchParams(location.search);
+    let gistId = params.get("gist") || localStorage.getItem("wf_oxy_gist") || DEFAULT_GIST_ID;
+    let ghToken = localStorage.getItem("wf_oxy_token") || "";
+    let rangeSec = 0;
+    let lastData = null;
+    let lastEtag = null;
+    let nextRefreshAt = 0;
+    let plottedPts = [];
+
+    const $ = (id) => document.getElementById(id);
+    $("inpGist").value = gistId;
+    $("inpToken").value = ghToken;
+
+    function pad2(n) { return String(n).padStart(2, "0"); }
+    function fmtTime(sec) {
+      const d = new Date(sec * 1000);
+      return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+    }
+    function fmtDuration(sec) {
+      if (!sec || sec < 0) return "0 分钟";
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      if (h > 0) return `${h}时${pad2(m)}分`;
+      return `${m}分${pad2(Math.floor(sec % 60))}秒`;
+    }
+    function fmtAgo(updatedTs) {
+      if (!updatedTs) return "-";
+      const diff = Math.max(0, Math.floor(Date.now() / 1000 - updatedTs));
+      if (diff < 60) return `${diff} 秒前`;
+      if (diff < 3600) return `${Math.floor(diff / 60)} 分 ${diff % 60} 秒前`;
+      return `${Math.floor(diff / 3600)} 小时前`;
+    }
+
+    function renderAll(data) {
+      lastData = data;
+      const lowTh = Number(data.low_threshold ?? 45);
+      const recTh = Number(data.recovery_threshold ?? 55);
+      const oxy = typeof data.oxygen === "number" ? data.oxygen : null;
+      const nowSec = Date.now() / 1000;
+      const staleSec = data.updated_ts ? (nowSec - data.updated_ts) : 99999;
+      const isStale = Boolean(data.running) && staleSec > 90;
+
+      // Ring & number
+      const ringFg = $("ringFg");
+      const oxyNum = $("oxyNum");
+      if (oxy !== null) {
+        oxyNum.textContent = `${oxy}%`;
+        const pct = Math.max(0, Math.min(100, oxy)) / 100;
+        ringFg.style.strokeDashoffset = (RING_CIRC * (1 - pct)).toFixed(2);
+        if (oxy <= lowTh) {
+          ringFg.style.stroke = "var(--red)";
+          oxyNum.style.color = "var(--red)";
+        } else if (oxy <= recTh) {
+          ringFg.style.stroke = "var(--amber)";
+          oxyNum.style.color = "var(--amber)";
+        } else {
+          ringFg.style.stroke = "var(--cyan)";
+          oxyNum.style.color = "#f8fafc";
+        }
+      } else {
+        oxyNum.textContent = "--%";
+        oxyNum.style.color = "var(--muted)";
+        ringFg.style.strokeDashoffset = RING_CIRC.toFixed(2);
+        ringFg.style.stroke = "var(--muted)";
+      }
+
+      // Status badge
+      const badge = $("statusBadge");
+      const stTxt = $("statusText");
+      badge.className = "badge";
+      if (!data.running) {
+        badge.classList.add("off");
+        stTxt.textContent = "监控已停止";
+      } else if (isStale) {
+        badge.classList.add("warn");
+        stTxt.textContent = "可能离线（超 90 秒未更新）";
+      } else if (data.status === "LOW_OXYGEN") {
+        badge.classList.add("low");
+        stTxt.textContent = "⚠ 低氧告警";
+      } else if (data.status === "OCR_FAIL") {
+        badge.classList.add("warn");
+        stTxt.textContent = "⚠ 识别异常";
+      } else {
+        badge.classList.add("ok");
+        stTxt.textContent = "正常监控中";
+      }
+
+      $("metaUpdated").textContent = data.updated_at || "-";
+      $("metaAgo").textContent = fmtAgo(data.updated_ts);
+      $("metaWin").textContent = data.window_title || "-";
+      $("metaStrategy").textContent = data.strategy || "-";
+      $("metaNote").textContent = data.note || "";
+      $("subTitle").textContent = data.running
+        ? `实时同步中 · 最近更新 ${data.updated_at || "-"}`
+        : `当前未运行 · 最后更新 ${data.updated_at || "-"}`;
+
+      // KPIs
+      const hist = Array.isArray(data.history) ? data.history : [];
+      const stats = data.stats || {};
+      const minV = stats.min != null ? stats.min : (hist.length ? Math.min(...hist.map(p => p[1])) : null);
+      const maxV = stats.max != null ? stats.max : (hist.length ? Math.max(...hist.map(p => p[1])) : null);
+      $("kpiMin").textContent = minV != null ? `${minV}%` : "--%";
+      $("kpiMin").style.color = (minV != null && minV <= lowTh) ? "var(--red)" : "var(--text)";
+      $("kpiMax").textContent = maxV != null ? `${maxV}%` : "--%";
+      $("kpiTh").textContent = `${lowTh}% / 恢复 ${recTh}%`;
+      if (hist.length >= 2) {
+        $("kpiDur").textContent = fmtDuration(hist[hist.length - 1][0] - hist[0][0]);
+      } else {
+        $("kpiDur").textContent = hist.length === 1 ? "刚刚开始" : "-";
+      }
+
+      // Events
+      const evs = Array.isArray(data.events) ? data.events : [];
+      $("evCount").textContent = `${evs.length} 条`;
+      const ul = $("eventsList");
+      ul.innerHTML = "";
+      if (!evs.length) {
+        ul.innerHTML = `<li><span class="ev-time">--:--:--</span><span>暂无事件记录</span></li>`;
+      } else {
+        evs.slice().reverse().forEach(ev => {
+          const li = document.createElement("li");
+          li.className = ev.level || "INFO";
+          const tSpan = document.createElement("span");
+          tSpan.className = "ev-time";
+          tSpan.textContent = ev.time || "";
+          const mSpan = document.createElement("span");
+          mSpan.textContent = ev.text || "";
+          li.append(tSpan, mSpan);
+          ul.appendChild(li);
+        });
+      }
+
+      drawChart();
+    }
+
+    function drawChart(hoverX = null) {
+      const canvas = $("oxyChart");
+      const wrap = $("canvasWrap");
+      const dpr = window.devicePixelRatio || 1;
+      const w = wrap.clientWidth;
+      const h = wrap.clientHeight;
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      const padL = 42, padR = 14, padT = 14, padB = 28;
+      const pw = Math.max(60, w - padL - padR);
+      const ph = Math.max(60, h - padT - padB);
+      const lowTh = Number(lastData?.low_threshold ?? 45);
+      const recTh = Number(lastData?.recovery_threshold ?? 55);
+      const yOf = (val) => padT + ph * (1 - Math.max(0, Math.min(100, val)) / 100);
+
+      // Danger zone
+      const yLow = yOf(lowTh);
+      const yRec = yOf(recTh);
+      ctx.fillStyle = "rgba(248, 113, 113, 0.09)";
+      ctx.fillRect(padL, yLow, pw, padT + ph - yLow);
+
+      // Grid lines
+      ctx.font = "11px ui-monospace, Consolas, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (const pct of [0, 25, 50, 75, 100]) {
+        const yy = yOf(pct);
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.12)";
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(padL + pw, yy); ctx.stroke();
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillText(`${pct}%`, padL - 6, yy);
+      }
+
+      // Threshold lines
+      ctx.save();
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = "rgba(248, 113, 113, 0.85)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(padL, yLow); ctx.lineTo(padL + pw, yLow); ctx.stroke();
+      if (recTh > lowTh) {
+        ctx.strokeStyle = "rgba(52, 211, 153, 0.5)";
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(padL, yRec); ctx.lineTo(padL + pw, yRec); ctx.stroke();
+      }
+      ctx.restore();
+
+      const allHist = Array.isArray(lastData?.history) ? lastData.history : [];
+      let pts = allHist;
+      if (rangeSec > 0 && allHist.length) {
+        const cutoff = allHist[allHist.length - 1][0] - rangeSec;
+        pts = allHist.filter(p => p[0] >= cutoff);
+      }
+      plottedPts = [];
+
+      if (!pts.length) {
+        ctx.fillStyle = "#64748b";
+        ctx.font = "13px -apple-system, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("暂无氧气曲线数据（等待监控端同步）", padL + pw / 2, padT + ph / 2);
+        return;
+      }
+
+      const t0 = pts[0][0];
+      const t1 = pts[pts.length - 1][0];
+      const span = Math.max(1, t1 - t0);
+
+      // X-axis ticks
+      const ticks = w < 460 ? 3 : 5;
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "11px ui-monospace, Consolas, monospace";
+      ctx.textBaseline = "top";
+      for (let i = 0; i <= ticks; i++) {
+        const frac = i / ticks;
+        const xx = padL + pw * frac;
+        ctx.textAlign = i === 0 ? "left" : (i === ticks ? "right" : "center");
+        ctx.fillText(fmtTime(t0 + span * frac), xx, padT + ph + 7);
+      }
+
+      // Compute plotted points
+      for (const [ts, val] of pts) {
+        plottedPts.push({ x: padL + pw * ((ts - t0) / span), y: yOf(val), ts, val });
+      }
+
+      // Soft area fill under curve
+      if (plottedPts.length >= 2) {
+        const grad = ctx.createLinearGradient(0, padT, 0, padT + ph);
+        grad.addColorStop(0, "rgba(56, 189, 248, 0.22)");
+        grad.addColorStop(1, "rgba(56, 189, 248, 0.0)");
+        ctx.beginPath();
+        ctx.moveTo(plottedPts[0].x, padT + ph);
+        for (const p of plottedPts) ctx.lineTo(p.x, p.y);
+        ctx.lineTo(plottedPts[plottedPts.length - 1].x, padT + ph);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+      }
+
+      // Line segments
+      ctx.lineWidth = 2.2;
+      ctx.lineJoin = "round";
+      if (plottedPts.length === 1) {
+        const p = plottedPts[0];
+        ctx.fillStyle = p.val <= lowTh ? "#f87171" : "#38bdf8";
+        ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill();
+      } else {
+        for (let i = 0; i < plottedPts.length - 1; i++) {
+          const a = plottedPts[i], b = plottedPts[i + 1];
+          ctx.strokeStyle = (a.val <= lowTh || b.val <= lowTh) ? "#f87171" : "#38bdf8";
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        }
+        const last = plottedPts[plottedPts.length - 1];
+        ctx.fillStyle = last.val <= lowTh ? "#f87171" : "#38bdf8";
+        ctx.beginPath(); ctx.arc(last.x, last.y, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.5; ctx.stroke();
+      }
+
+      // Hover crosshair
+      const tip = $("chartTooltip");
+      if (hoverX !== null && plottedPts.length) {
+        let best = plottedPts[0], bestDist = Infinity;
+        for (const p of plottedPts) {
+          const d = Math.abs(p.x - hoverX);
+          if (d < bestDist) { bestDist = d; best = p; }
+        }
+        if (bestDist <= 40) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(226, 232, 240, 0.35)";
+          ctx.setLineDash([3, 3]);
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(best.x, padT); ctx.lineTo(best.x, padT + ph); ctx.stroke();
+          ctx.restore();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath(); ctx.arc(best.x, best.y, 4.5, 0, Math.PI * 2); ctx.fill();
+
+          tip.style.display = "block";
+          tip.innerHTML = `<strong>${best.val}%</strong> · ${fmtTime(best.ts)}`;
+          const left = Math.min(w - tip.offsetWidth - 8, Math.max(8, best.x + 10));
+          const top = Math.max(8, best.y - 34);
+          tip.style.left = `${left}px`;
+          tip.style.top = `${top}px`;
+        } else {
+          tip.style.display = "none";
+        }
+      } else {
+        tip.style.display = "none";
+      }
+    }
+
+    async function fetchLive(force = false) {
+      $("fetchStatus").textContent = "正在拉取最新状态...";
+      const headers = { "Accept": "application/vnd.github+json" };
+      if (ghToken) headers["Authorization"] = `Bearer ${ghToken}`;
+      if (lastEtag && !force) headers["If-None-Match"] = lastEtag;
+
+      try {
+        const resp = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, {
+          headers,
+          cache: "no-store",
+        });
+        if (resp.status === 304 && lastData) {
+          renderAll(lastData);
+          $("fetchStatus").textContent = `数据无变化（304，不扣限额）· ${fmtTime(Date.now() / 1000)}`;
+          return;
+        }
+        if (resp.status === 403) {
+          // 限额触发时自动回退至 Gist raw 地址（无限额）
+          const rawResp = await fetch(
+            `https://gist.githubusercontent.com/${DEFAULT_OWNER}/${encodeURIComponent(gistId)}/raw/status.json?_t=${Date.now()}`,
+            { cache: "no-store" }
+          );
+          if (!rawResp.ok) throw new Error(`HTTP ${rawResp.status}`);
+          const rawJson = await rawResp.json();
+          renderAll(rawJson);
+          $("fetchStatus").textContent = `已通过 Raw 通道刷新（API 匿名限额保护中）· ${fmtTime(Date.now() / 1000)}`;
+          return;
+        }
+        if (!resp.ok) throw new Error(`GitHub API HTTP ${resp.status}`);
+        const etag = resp.headers.get("ETag");
+        if (etag) lastEtag = etag;
+        const gist = await resp.json();
+        const fileObj = gist.files && gist.files["status.json"];
+        if (!fileObj || !fileObj.content) throw new Error("Gist 中缺少 status.json");
+        const parsed = JSON.parse(fileObj.content);
+        renderAll(parsed);
+        const rem = resp.headers.get("X-RateLimit-Remaining");
+        $("fetchStatus").textContent = `实时同步成功 · ${fmtTime(Date.now() / 1000)}` + (rem ? `（API 余量 ${rem}）` : "");
+      } catch (err) {
+        $("fetchStatus").textContent = `拉取失败：${err.message}`;
+      } finally {
+        scheduleNext();
+      }
+    }
+
+    function scheduleNext() {
+      const sec = Number($("refreshSel").value);
+      nextRefreshAt = sec > 0 ? Date.now() + sec * 1000 : 0;
+    }
+
+    setInterval(() => {
+      if (lastData?.updated_ts) {
+        $("metaAgo").textContent = fmtAgo(lastData.updated_ts);
+      }
+      if (!nextRefreshAt) {
+        $("countdownTxt").textContent = "自动刷新：已关闭";
+        return;
+      }
+      const left = Math.ceil((nextRefreshAt - Date.now()) / 1000);
+      if (left <= 0) {
+        nextRefreshAt = 0;
+        fetchLive(false);
+      } else {
+        $("countdownTxt").textContent = `${left}s 后自动刷新`;
+      }
+    }, 1000);
+
+    // Events
+    $("btnRefresh").addEventListener("click", () => fetchLive(true));
+    $("refreshSel").addEventListener("change", () => scheduleNext());
+    $("btnSaveCfg").addEventListener("click", () => {
+      gistId = $("inpGist").value.trim() || DEFAULT_GIST_ID;
+      ghToken = $("inpToken").value.trim();
+      localStorage.setItem("wf_oxy_gist", gistId);
+      if (ghToken) localStorage.setItem("wf_oxy_token", ghToken);
+      else localStorage.removeItem("wf_oxy_token");
+      lastEtag = null;
+      fetchLive(true);
+    });
+
+    $("rangePills").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-sec]");
+      if (!btn) return;
+      rangeSec = Number(btn.dataset.sec);
+      $("rangePills").querySelectorAll(".pill").forEach(b => b.classList.toggle("active", b === btn));
+      drawChart();
+    });
+
+    const chartEl = $("oxyChart");
+    chartEl.addEventListener("mousemove", (e) => {
+      const rect = chartEl.getBoundingClientRect();
+      drawChart(e.clientX - rect.left);
+    });
+    chartEl.addEventListener("mouseleave", () => drawChart(null));
+    chartEl.addEventListener("touchmove", (e) => {
+      if (!e.touches.length) return;
+      const rect = chartEl.getBoundingClientRect();
+      drawChart(e.touches[0].clientX - rect.left);
+    }, { passive: true });
+    chartEl.addEventListener("touchend", () => drawChart(null));
+    window.addEventListener("resize", () => drawChart());
+
+    fetchLive(true);
+  </script>
+</body>
+</html>
