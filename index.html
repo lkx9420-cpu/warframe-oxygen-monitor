@@ -322,9 +322,8 @@
       </div>
       <div class="controls">
         <select id="refreshSel" title="自动刷新间隔">
-          <option value="10">每 10 秒</option>
-          <option value="15" selected>每 15 秒</option>
-          <option value="30">每 30 秒</option>
+          <option value="15">每 15 秒</option>
+          <option value="30" selected>每 30 秒</option>
           <option value="60">每 60 秒</option>
           <option value="0">手动刷新</option>
         </select>
@@ -450,7 +449,7 @@
       const oxy = typeof data.oxygen === "number" ? data.oxygen : null;
       const nowSec = Date.now() / 1000;
       const staleSec = data.updated_ts ? (nowSec - data.updated_ts) : 99999;
-      const isStale = Boolean(data.running) && staleSec > 90;
+      const isStale = Boolean(data.running) && staleSec > 180;
 
       // Ring & number
       const ringFg = $("ringFg");
@@ -485,7 +484,7 @@
         stTxt.textContent = "监控已停止";
       } else if (isStale) {
         badge.classList.add("warn");
-        stTxt.textContent = "可能离线（超 90 秒未更新）";
+        stTxt.textContent = "可能离线（超 3 分钟未更新）";
       } else if (data.status === "LOW_OXYGEN") {
         badge.classList.add("low");
         stTxt.textContent = "⚠ 低氧告警";
